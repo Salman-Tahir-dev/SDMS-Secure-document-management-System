@@ -1,0 +1,37 @@
+import os
+from flask import Flask, jsonify
+from config import Config
+from models import db
+from auth_routes import auth_bp
+
+def create_app(test_config=None):
+    app = Flask(__name__)
+    
+    if test_config:
+        app.config.from_mapping(test_config)
+    else:
+        app.config.from_object(Config)
+
+    # Initialize database
+    db.init_app(app)
+
+    # Ensure storage folder exists
+    os.makedirs(app.config["STORAGE_FOLDER"], exist_ok=True)
+
+    # Register blueprints
+    app.register_blueprint(auth_bp)
+
+    @app.route("/api/health", methods=["GET"])
+    def health():
+        return jsonify({"status": "healthy", "service": "Secure DMS"}), 200
+
+    # Initialize tables
+    with app.app_context():
+        db.create_all()
+
+    return app
+
+if __name__ == "__main__":
+    application = create_app()
+    application.run(host="127.0.0.1", port=5000, debug=True)
+

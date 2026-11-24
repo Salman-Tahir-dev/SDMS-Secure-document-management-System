@@ -1,0 +1,24 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Local database and storage (Never commit test data or encrypted payloads)
+instance/
+*.db
+*.sqlite3
+storage/docs/*
+!storage/docs/.gitkeep
+test_storage/
+
+# Environment variables & secrets (Crucial for university security project)
+.env
+.env.local
+*.key
+*.pem
+
+# IDE & Editor files
+.vscode/
+.idea/
+*.swp
