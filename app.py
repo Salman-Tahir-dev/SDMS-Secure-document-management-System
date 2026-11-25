@@ -3,6 +3,8 @@ from flask import Flask, jsonify
 from config import Config
 from models import db
 from auth_routes import auth_bp
+from document_routes import doc_bp
+from sharing_routes import sharing_bp
 
 def create_app(test_config=None):
     app = Flask(__name__)
@@ -20,6 +22,8 @@ def create_app(test_config=None):
 
     # Register blueprints
     app.register_blueprint(auth_bp)
+    app.register_blueprint(doc_bp)
+    app.register_blueprint(sharing_bp)
 
     @app.route("/api/health", methods=["GET"])
     def health():
