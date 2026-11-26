@@ -87,3 +87,4 @@ def test_access_control_sharing_and_instant_revocation(client):
     bob_post_revoke_dl = client.get(f"/api/documents/{doc_id}/download")
     assert bob_post_revoke_dl.status_code == 403
     assert "Access denied" in bob_post_revoke_dl.json["error"]
+

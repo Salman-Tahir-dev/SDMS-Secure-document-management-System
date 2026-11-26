@@ -3,6 +3,7 @@ import bcrypt
 from flask import Blueprint, request, jsonify, session
 from models import db, User
 from auth_middleware import login_required, get_current_user, get_client_ip
+from audit_service import AuditLogger
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
@@ -68,6 +69,14 @@ def register():
     db.session.add(new_user)
     db.session.commit()
 
+    # Log security event
+    AuditLogger.log_event(
+        action="USER_REGISTER",
+        user_id=new_user.id,
+        ip_address=get_client_ip(),
+        details=f"Registered username: {new_user.username}"
+    )
+
     return jsonify({
         "message": "User registered successfully.",
         "user": new_user.to_dict()
@@ -93,6 +102,12 @@ def login():
     password_valid = check_password(password, hash_to_verify)
 
     if not user or not password_valid:
+        AuditLogger.log_event(
+            action="AUTH_LOGIN_FAILED",
+            user_id=user.id if user else None,
+            ip_address=get_client_ip(),
+            details=f"Failed login attempt for identifier: {username_or_email}"
+        )
         return jsonify({"error": "Invalid credentials."}), 401
 
     if not user.is_active:
@@ -105,6 +120,13 @@ def login():
     session["username"] = user.username
     session.permanent = True
 
+    AuditLogger.log_event(
+        action="AUTH_LOGIN_SUCCESS",
+        user_id=user.id,
+        ip_address=get_client_ip(),
+        details="User logged in successfully"
+    )
+
     return jsonify({
         "message": "Login successful.",
         "user": user.to_dict()
@@ -114,6 +136,14 @@ def login():
 @auth_bp.route("/logout", methods=["POST"])
 @login_required
 def logout():
+    user = get_current_user()
+    if user:
+        AuditLogger.log_event(
+            action="AUTH_LOGOUT",
+            user_id=user.id,
+            ip_address=get_client_ip(),
+            details="User logged out"
+        )
     session.clear()
     return jsonify({"message": "Logout successful."}), 200
 

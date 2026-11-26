@@ -1,6 +1,7 @@
 from flask import Blueprint, request, jsonify
 from models import db, Document, DocumentAccess, User
-from auth_middleware import login_required, get_current_user
+from auth_middleware import login_required, get_current_user, get_client_ip
+from audit_service import AuditLogger
 
 sharing_bp = Blueprint("sharing", __name__, url_prefix="/api/documents")
 
@@ -86,6 +87,14 @@ def share_document(document_id):
 
     db.session.commit()
 
+    AuditLogger.log_event(
+        action="DOCUMENT_SHARE",
+        user_id=current_user.id,
+        target_doc_id=document_id,
+        ip_address=get_client_ip(),
+        details=f"Shared doc with {target_user.username} as {permission_level}"
+    )
+
     return jsonify({
         "message": f"Document successfully shared with {target_user.username}.",
         "shared_with": target_user.username,
@@ -135,6 +144,14 @@ def revoke_access(document_id):
     # Instant revocation
     grant.revoked = True
     db.session.commit()
+
+    AuditLogger.log_event(
+        action="DOCUMENT_REVOKE",
+        user_id=current_user.id,
+        target_doc_id=document_id,
+        ip_address=get_client_ip(),
+        details=f"Revoked access for user {target_user.username}"
+    )
 
     return jsonify({
         "message": f"Access for user {target_user.username} has been permanently revoked.",
@@ -196,3 +213,4 @@ def list_shared_documents():
             shared_docs.append(d)
 
     return jsonify({"shared_documents": shared_docs}), 200
+

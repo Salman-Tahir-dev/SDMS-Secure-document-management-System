@@ -6,6 +6,7 @@ from werkzeug.utils import secure_filename
 from models import db, Document, DocumentAccess, User
 from auth_middleware import login_required, get_current_user, get_client_ip
 from crypto_engine import CryptoEngine
+from audit_service import AuditLogger
 
 doc_bp = Blueprint("documents", __name__, url_prefix="/api/documents")
 
@@ -89,6 +90,14 @@ def upload_document():
     db.session.add(owner_access)
     db.session.commit()
 
+    AuditLogger.log_event(
+        action="DOCUMENT_UPLOAD",
+        user_id=current_user.id,
+        target_doc_id=doc_uuid,
+        ip_address=get_client_ip(),
+        details=f"Uploaded encrypted file '{filename}', size={file_size} bytes"
+    )
+
     return jsonify({
         "message": "Document encrypted and uploaded successfully.",
         "document": document.to_dict()
@@ -141,6 +150,13 @@ def download_document(document_id):
     ).first()
 
     if not access:
+        AuditLogger.log_event(
+            action="DOCUMENT_DOWNLOAD_UNAUTHORIZED",
+            user_id=current_user.id,
+            target_doc_id=document_id,
+            ip_address=get_client_ip(),
+            details="Access denied on download attempt (IDOR/Unauthorized)"
+        )
         return jsonify({"error": "Access denied. You do not have permission to download this document."}), 403
 
     doc = db.session.get(Document, document_id)
@@ -173,10 +189,26 @@ def download_document(document_id):
         )
     except ValueError as e:
         # Tamper detected! Return 422 Unprocessable Entity
+        AuditLogger.log_event(
+            action="DOCUMENT_TAMPER_DETECTED",
+            user_id=current_user.id,
+            target_doc_id=document_id,
+            ip_address=get_client_ip(),
+            details=f"Tamper detected: {str(e)}"
+        )
         return jsonify({
             "error": "Tamper detected!",
             "details": str(e)
         }), 422
+
+    # Log successful download
+    AuditLogger.log_event(
+        action="DOCUMENT_DOWNLOAD_SUCCESS",
+        user_id=current_user.id,
+        target_doc_id=document_id,
+        ip_address=get_client_ip(),
+        details=f"Downloaded '{doc.original_filename}'"
+    )
 
     # Stream in memory directly to client
     file_stream = io.BytesIO(plaintext_bytes)
@@ -220,6 +252,14 @@ def delete_document(document_id):
 
     doc.is_deleted = True
     db.session.commit()
+
+    AuditLogger.log_event(
+        action="DOCUMENT_DELETE",
+        user_id=current_user.id,
+        target_doc_id=document_id,
+        ip_address=get_client_ip(),
+        details="Document deleted and encrypted storage purged"
+    )
 
     return jsonify({"message": "Document deleted successfully."}), 200
 
