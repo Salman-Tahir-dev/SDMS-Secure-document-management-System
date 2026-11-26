@@ -62,3 +62,4 @@ def test_audit_hash_chain_and_tamper_detection(client):
     assert tamper_verify.json["integrity_verified"] is False
     assert "Tampered record content detected" in tamper_verify.json["message"]
     assert tamper_verify.json["tampered_record"]["id"] == 2
+

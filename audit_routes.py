@@ -32,3 +32,4 @@ def verify_logs():
         "message": message,
         "tampered_record": tampered_record
     }), (200 if is_valid else 409)
+

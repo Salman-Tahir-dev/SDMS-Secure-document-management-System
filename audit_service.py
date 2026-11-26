@@ -118,3 +118,4 @@ class AuditLogger:
             expected_prev_hash = rec.record_hash
 
         return True, f"Audit chain verified! All {len(records)} records are intact and tamper-free.", None
+
