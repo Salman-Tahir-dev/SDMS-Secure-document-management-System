@@ -243,3 +243,4 @@ def test_scenario_7_audit_tampering(client):
     assert post_verify.json["integrity_verified"] is False
     assert "Tampered record content detected" in post_verify.json["message"]
     assert post_verify.json["tampered_record"]["id"] == 1
+

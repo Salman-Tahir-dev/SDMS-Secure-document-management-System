@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DMS — Secure Document Management System</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+  <!-- Layered Atmosphere: Progressive Grid, Illumination & Particle Canvas -->
+  <div class="viewport-atmosphere">
+    <!-- Base subtle grid layer -->
+    <div class="grid-layer-base"></div>
+    
+    <!-- Secondary illuminated grid layer with smooth progressive vertical reveal -->
+    <div class="grid-layer-progressive"></div>
+
+    <!-- Drifting Organic Lime Illumination Glows -->
+    <div class="ambient-lime-orb primary-orb" id="ambientOrbPrimary"></div>
+    <div class="ambient-lime-orb secondary-orb" id="ambientOrbSecondary"></div>
+
+    <!-- High-Performance Cinematic Particle Atmosphere Canvas -->
+    <canvas id="particleCanvas" class="particle-atmosphere-canvas"></canvas>
+
+    <!-- Radial vignette mask to keep edges soft and dark -->
+    <div class="atmosphere-vignette"></div>
+  </div>
+
+  <!-- Header Navigation -->
+  <header class="header-nav">
+    <div class="brand-wrapper">
+      <div class="brand-mark">D</div>
+      <span class="brand-title">DMS</span>
+      <div class="tech-ticker">
+        <span class="ticker-dot"></span>
+        <span>AES-256-GCM / SHA-512</span>
+      </div>
+    </div>
+
+    <!-- Center Segmented Pill Navigation (Active Session) -->
+    <nav class="nav-segment" id="navSegment" style="display: none;">
+      <button class="nav-segment-btn active" data-tab="tabDocuments">
+        <span class="active-indicator-dot"></span> Vault
+      </button>
+      <button class="nav-segment-btn" data-tab="tabShared">
+        Shared with Me
+      </button>
+      <button class="nav-segment-btn" data-tab="tabAudit" id="auditNavBtn" style="display: none;">
+        Audit Ledger
+      </button>
+    </nav>
+
+    <!-- User Profile & Auth Trigger -->
+    <div class="user-meta-group">
+      <div id="userProfile" style="display: none; align-items: center; gap: 12px;">
+        <span id="displayUsername" style="font-weight: 500; font-size: 0.9rem; color: var(--color-white);"></span>
+        <span id="displayRole" class="user-badge">USER</span>
+        <button class="btn btn-secondary btn-sm" id="btnLogoutBtn"><i class="fa-solid fa-arrow-right-from-bracket"></i> Logout</button>
+      </div>
+      <div id="guestControls">
+        <button class="btn btn-secondary btn-sm" id="btnHeaderSignIn" onclick="openAuthModal('login')">Sign In</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="main-container">
+
+    <!-- HERO SECTION (Shown when logged out) -->
+    <section id="heroSection" class="hero-wrapper">
+      <div class="hero-content">
+        <!-- Security Badge -->
+        <div class="security-badge">
+          <i class="fa-solid fa-shield-halved"></i> SECURE DIGITAL DOCUMENT CUSTODY
+        </div>
+
+        <!-- Headline with Editorial Typography -->
+        <h1 class="hero-heading">
+          Your documents.<br>
+          <span class="accent-phrase">Protected by design.</span>
+        </h1>
+
+        <!-- Supporting Text -->
+        <p class="hero-subheading">
+          Secure digital document custody powered by authenticated encryption, granular access control, and tamper-evident auditing.
+        </p>
+
+        <!-- Primary & Secondary CTAs -->
+        <div class="hero-actions">
+          <button class="btn btn-primary" onclick="openAuthModal('register')">Create Account &rarr;</button>
+          <button class="btn btn-secondary" onclick="openAuthModal('login')">Sign In to Vault</button>
+        </div>
+
+        <!-- Integrated Security Tech Badges -->
+        <div class="tech-pills-row">
+          <div class="tech-spec-pill"><strong>AES-256-GCM</strong> Authenticated At-Rest</div>
+          <div class="tech-spec-pill"><strong>SHA-512</strong> Integrity Baseline</div>
+          <div class="tech-spec-pill"><strong>UUID</strong> Opaque Storage</div>
+          <div class="tech-spec-pill"><strong>DAC</strong> Granular Sharing</div>
+          <div class="tech-spec-pill"><strong>Hash-Chain</strong> Tamper-Evident Ledger</div>
+        </div>
+      </div>
+
+      <!-- ===================================================================
+           Section 5: Interactive Security Architecture Visualization
+           Workflow: DOCUMENT -> AES-256-GCM -> UUID STORAGE -> ACCESS CONTROL -> INTEGRITY
+           =================================================================== -->
+      <div class="arch-visual-container">
+        <div class="arch-header">
+          <div class="arch-title-group">
+            <span class="arch-title">CRYPTOGRAPHIC PIPELINE</span>
+            <span style="font-size: 0.72rem; color: var(--color-subtle); font-family: var(--font-mono);">// VERIFIED WORKFLOW</span>
+          </div>
+          <div class="arch-status">
+            <span class="status-pulse"></span>
+            <span>SYSTEM ACTIVE • ZERO PLAINTEXT TOUCHES DISK</span>
+          </div>
+        </div>
+
+        <!-- 5-Stage Architecture Workflow Track -->
+        <div class="pipeline-track" id="pipelineTrack">
+          <!-- Stage 1: Document -->
+          <div class="pipeline-node" id="stage1" onclick="highlightStage(1)">
+            <span class="node-step-num">STAGE 01</span>
+            <h4 class="node-title">Document Ingestion</h4>
+            <span class="node-tech">MEMORY BUFFER</span>
+            <p class="node-desc">File payload accepted in RAM. Plaintext is never written directly to storage media.</p>
+            <span class="node-metric">SHA-512 Baseline</span>
+          </div>
+
+          <!-- Stage 2: AES-256-GCM -->
+          <div class="pipeline-node" id="stage2" onclick="highlightStage(2)">
+            <span class="node-step-num">STAGE 02</span>
+            <h4 class="node-title">Envelope Cipher</h4>
+            <span class="node-tech">AES-256-GCM (AEAD)</span>
+            <p class="node-desc">Unique 256-bit DEK generated per file, encrypted under Master KEK with 96-bit IV.</p>
+            <span class="node-metric">128-bit Auth Tag</span>
+          </div>
+
+          <!-- Stage 3: UUID-Based Storage -->
+          <div class="pipeline-node" id="stage3" onclick="highlightStage(3)">
+            <span class="node-step-num">STAGE 03</span>
+            <h4 class="node-title">Isolated Storage</h4>
+            <span class="node-tech">OPAQUE UUID PERSISTENCE</span>
+            <p class="node-desc">Files saved as &lt;uuid&gt;.enc. Disk exposure reveals zero filenames or metadata.</p>
+            <span class="node-metric">Separation of DB & Disk</span>
+          </div>
+
+          <!-- Stage 4: Access Control -->
+          <div class="pipeline-node" id="stage4" onclick="highlightStage(4)">
+            <span class="node-step-num">STAGE 04</span>
+            <h4 class="node-title">Access Governance</h4>
+            <span class="node-tech">HYBRID RBAC / DAC</span>
+            <p class="node-desc">Ownership hierarchy (Owner/Editor/Viewer) with instant database revocation.</p>
+            <span class="node-metric">Anti-IDOR Interceptor</span>
+          </div>
+
+          <!-- Stage 5: Integrity Verification -->
+          <div class="pipeline-node" id="stage5" onclick="highlightStage(5)">
+            <span class="node-step-num">STAGE 05</span>
+            <h4 class="node-title">Tamper Auditing</h4>
+            <span class="node-tech">SHA-512 HASH-CHAIN</span>
+            <p class="node-desc">Every event is chained to previous block hash. Direct record edits flag instantly.</p>
+            <span class="node-metric">422 Tamper Defense</span>
+          </div>
+        </div>
+
+        <!-- Interactive Simulation Output -->
+        <div class="visual-live-terminal">
+          <div class="terminal-stream" id="terminalStream">
+            <span class="highlight">&gt;</span> <span id="terminalText">Pipeline initialized. Click any stage or run trace to inspect defense mechanisms.</span>
+          </div>
+          <button class="terminal-trigger-btn" onclick="runPipelineSimulation()">Run Security Trace &rarr;</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- WORKSPACE (Shown when logged in) -->
+    <div id="workspaceSection" style="display: none; padding-top: 24px;">
+
+      <!-- TAB 1: Document Vault -->
+      <section id="tabDocuments" class="tab-pane active">
+        <!-- Deposit Card -->
+        <div class="content-card">
+          <div class="card-header-bar">
+            <div>
+              <h2 class="card-heading">Deposit Document</h2>
+              <p class="card-description">Encrypted in-memory with a dedicated 256-bit DEK. Zero plaintext touches disk storage.</p>
+            </div>
+          </div>
+          
+          <div class="dropzone-box" id="dropzone">
+            <input type="file" id="fileInput" style="display: none;">
+            <div class="dropzone-icon"><i class="fa-solid fa-arrow-up-from-bracket"></i></div>
+            <p class="dropzone-prompt">
+              Drag and drop files here, or <span>browse files</span>
+            </p>
+            <p class="dropzone-sub">
+              Calculates baseline SHA-512 digest prior to AES-256-GCM encryption
+            </p>
+          </div>
+        </div>
+
+        <!-- Vault Inventory Card -->
+        <div class="content-card">
+          <div class="card-header-bar">
+            <div>
+              <h2 class="card-heading">Document Vault</h2>
+              <p class="card-description" id="vaultCount">Loading encrypted records...</p>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btnRefreshDocs"><i class="fa-solid fa-rotate-right"></i> Refresh</button>
+          </div>
+
+          <div class="table-responsive">
+            <table class="editorial-table">
+              <thead>
+                <tr>
+                  <th>Document Name</th>
+                  <th>Plaintext SHA-512 Baseline</th>
+                  <th>Size</th>
+                  <th>Permission</th>
+                  <th>Uploaded</th>
+                  <th style="text-align: right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="myDocsTableBody">
+                <tr><td colspan="6" style="text-align: center; color: var(--color-subtle); padding: 36px;">No documents in custody.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Shared With Me -->
+      <section id="tabShared" class="tab-pane" style="display: none;">
+        <div class="content-card">
+          <div class="card-header-bar">
+            <div>
+              <h2 class="card-heading">Shared With You</h2>
+              <p class="card-description">External documents accessible to your identity under Discretionary Access Control (DAC).</p>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btnRefreshShared"><i class="fa-solid fa-rotate-right"></i> Refresh</button>
+          </div>
+
+          <div class="table-responsive">
+            <table class="editorial-table">
+              <thead>
+                <tr>
+                  <th>Document Name</th>
+                  <th>Shared By</th>
+                  <th>Access Level</th>
+                  <th>Size</th>
+                  <th>Updated</th>
+                  <th style="text-align: right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="sharedDocsTableBody">
+                <tr><td colspan="6" style="text-align: center; color: var(--color-subtle); padding: 36px;">No documents shared with you.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Audit Ledger (Admin Only) -->
+      <section id="tabAudit" class="tab-pane" style="display: none;">
+        <div class="content-card">
+          <div class="card-header-bar">
+            <div>
+              <h2 class="card-heading">Cryptographic Audit Ledger</h2>
+              <p class="card-description">Immutable append-only record linked with sequential SHA-512 hash-chaining.</p>
+            </div>
+            <div style="display: flex; gap: 10px;">
+              <button class="btn btn-primary btn-sm" id="btnVerifyChain"><i class="fa-solid fa-link"></i> Verify Hash Chain</button>
+              <button class="btn btn-secondary btn-sm" id="btnRefreshAudit"><i class="fa-solid fa-rotate-right"></i> Refresh</button>
+            </div>
+          </div>
+
+          <div id="integrityBanner" style="display: none; padding: 14px 18px; border-radius: var(--radius-sm); margin-bottom: 24px; font-size: 0.88rem; font-weight: 500;"></div>
+
+          <div class="table-responsive">
+            <table class="editorial-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Timestamp (UTC)</th>
+                  <th>Event</th>
+                  <th>User ID</th>
+                  <th>Source IP</th>
+                  <th>Previous Block Hash</th>
+                  <th>Record SHA-512 Hash</th>
+                </tr>
+              </thead>
+              <tbody id="auditTableBody">
+                <tr><td colspan="7" style="text-align: center; color: var(--color-subtle); padding: 36px;">Loading audit trail...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Minimal Technical Footer (Section 8) -->
+  <footer class="site-footer">
+    <div class="footer-left">
+      <div class="brand-mark" style="width: 20px; height: 20px; font-size: 0.75rem;">D</div>
+      <span>DMS — Information Security Semester Project</span>
+    </div>
+    <div class="footer-right">
+      <span>AES-256-GCM AEAD</span>
+      <span>•</span>
+      <span>SHA-512 HASH CHAIN</span>
+      <span>•</span>
+      <span>HYBRID RBAC / DAC</span>
+    </div>
+  </footer>
+
+  <!-- AUTH MODAL (Login / Register) -->
+  <div class="modal-backdrop" id="authModal">
+    <div class="modal-box">
+      <h3 class="modal-header-title" id="authModalTitle">Sign In</h3>
+
+      <div class="input-group" id="regEmailGroup" style="display: none;">
+        <label class="input-label">Email Address</label>
+        <input type="email" id="authEmail" class="input-field" placeholder="name@fast.edu.pk">
+      </div>
+
+      <div class="input-group">
+        <label class="input-label" id="authUsernameLabel">Username</label>
+        <input type="text" id="authUsername" class="input-field" placeholder="username">
+      </div>
+
+      <div class="input-group">
+        <label class="input-label">Password</label>
+        <input type="password" id="authPassword" class="input-field" placeholder="••••••••">
+      </div>
+
+      <div class="input-group" id="regRoleGroup" style="display: none;">
+        <label class="input-label">Account Role</label>
+        <select id="authRole" class="select-field">
+          <option value="user">User (Standard Custody)</option>
+          <option value="admin">Administrator (System & Auditing)</option>
+        </select>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
+        <span id="authSwitchPrompt" style="font-size: 0.82rem; color: var(--color-muted);">
+          Don't have an account? <a href="#" id="authSwitchLink" style="color: var(--color-lime); text-decoration: none;">Register</a>
+        </span>
+      </div>
+
+      <div class="modal-btn-row">
+        <button class="btn btn-secondary" onclick="closeAuthModal()">Cancel</button>
+        <button class="btn btn-primary" id="btnSubmitAuth">Continue &rarr;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHARE / PERMISSIONS MODAL -->
+  <div class="modal-backdrop" id="shareModal">
+    <div class="modal-box" style="max-width: 540px;">
+      <h3 class="modal-header-title">Access Governance</h3>
+      <p id="shareDocName" style="color: var(--color-muted); font-size: 0.85rem; margin-top: -16px; margin-bottom: 24px;"></p>
+
+      <!-- Grant Form -->
+      <div style="background-color: var(--bg-surface-subtle); padding: 18px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); margin-bottom: 24px;">
+        <h4 style="font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; color: var(--color-lime);">Grant DAC Permission</h4>
+        <div style="display: grid; grid-template-columns: 1fr 130px; gap: 10px; margin-bottom: 12px;">
+          <input type="text" id="shareTargetUser" class="input-field" placeholder="Target username or email">
+          <select id="sharePermissionLevel" class="select-field">
+            <option value="VIEWER">VIEWER</option>
+            <option value="EDITOR">EDITOR</option>
+          </select>
+        </div>
+        <button class="btn btn-primary btn-sm" id="btnGrantAccess" style="width: 100%;"><i class="fa-solid fa-user-plus"></i> Grant Access</button>
+      </div>
+
+      <!-- Active ACL Table -->
+      <h4 style="font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--color-muted); margin-bottom: 12px;">Active Permissions</h4>
+      <div class="table-responsive" style="max-height: 200px; overflow-y: auto;">
+        <table class="editorial-table">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Level</th>
+              <th>Status</th>
+              <th style="text-align: right;">Action</th>
+            </tr>
+          </thead>
+          <tbody id="aclTableBody">
+            <tr><td colspan="4" style="text-align: center; color: var(--color-subtle);">Loading permissions...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="modal-btn-row">
+        <button class="btn btn-secondary" onclick="closeShareModal()">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Toast -->
+  <div id="toast" class="toast-notice"></div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

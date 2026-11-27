@@ -1,5 +1,5 @@
 import os
-from flask import Flask, jsonify
+from flask import Flask, jsonify, render_template
 from config import Config
 from models import db
 from auth_routes import auth_bp
@@ -26,6 +26,10 @@ def create_app(test_config=None):
     app.register_blueprint(doc_bp)
     app.register_blueprint(sharing_bp)
     app.register_blueprint(audit_bp)
+
+    @app.route("/", methods=["GET"])
+    def index():
+        return render_template("index.html")
 
     @app.route("/api/health", methods=["GET"])
     def health():

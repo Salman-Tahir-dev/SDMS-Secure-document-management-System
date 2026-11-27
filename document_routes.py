@@ -104,6 +104,14 @@ def upload_document():
     }), 201
 
 
+@doc_bp.route("/my-vault", methods=["GET"])
+@login_required
+def get_my_vault():
+    """Returns all non-deleted documents owned by current user."""
+    current_user = get_current_user()
+    docs = Document.query.filter_by(owner_id=current_user.id, is_deleted=False).order_by(Document.created_at.desc()).all()
+    return jsonify({"documents": [d.to_dict() for d in docs]}), 200
+
 @doc_bp.route("/<document_id>", methods=["GET"])
 @login_required
 def get_document_metadata(document_id):
