@@ -35,9 +35,29 @@ def create_app(test_config=None):
     def health():
         return jsonify({"status": "healthy", "service": "Secure DMS"}), 200
 
-    # Initialize tables
+    # Initialize tables & safe SQLite schema migration for new DAC columns
     with app.app_context():
         db.create_all()
+        if db.engine.dialect.name == "sqlite":
+            cols = {row[1] for row in db.session.execute(db.text("PRAGMA table_info(document_access)"))}
+            migrations = [
+                ("can_view", "BOOLEAN NOT NULL DEFAULT 1"),
+                ("can_download", "BOOLEAN NOT NULL DEFAULT 0"),
+                ("can_edit", "BOOLEAN NOT NULL DEFAULT 0"),
+                ("expires_at", "DATETIME NULL"),
+            ]
+            added_can_edit = "can_edit" not in cols
+            for col_name, col_def in migrations:
+                if col_name not in cols:
+                    db.session.execute(db.text(f"ALTER TABLE document_access ADD COLUMN {col_name} {col_def}"))
+            if added_can_edit:
+                db.session.execute(db.text(
+                    "UPDATE document_access SET can_view=1, can_download=1, can_edit=1 WHERE permission_level='OWNER'"
+                ))
+                db.session.execute(db.text(
+                    "UPDATE document_access SET can_edit=1 WHERE permission_level='EDITOR'"
+                ))
+            db.session.commit()
 
     return app
 

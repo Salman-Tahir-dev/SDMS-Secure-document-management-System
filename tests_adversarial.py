@@ -198,8 +198,8 @@ def test_scenario_6_permission_revocation(client):
     create_test_users(client)
     doc_id = upload_sample_doc(client)
 
-    # 1. Alice shares with Mallory
-    client.post(f"/api/documents/{doc_id}/share", json={"username": "mallory", "permission_level": "VIEWER"})
+    # 1. Alice shares with Mallory (VIEW + DOWNLOAD)
+    client.post(f"/api/documents/{doc_id}/share", json={"username": "mallory", "permissions": ["VIEW", "DOWNLOAD"]})
 
     # 2. Mallory can access and download
     client.post("/api/auth/login", json={"username_or_email": "mallory", "password": "MalloryPassword123!"})

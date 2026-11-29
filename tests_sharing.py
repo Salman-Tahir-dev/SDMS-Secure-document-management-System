@@ -50,31 +50,69 @@ def test_access_control_sharing_and_instant_revocation(client):
     assert bob_share_attempt.status_code == 403
     assert "Only the document OWNER" in bob_share_attempt.json["error"]
 
-    # 5. Alice logs back in and shares the document with Bob as VIEWER
+    # 5. Alice logs back in and shares the document with Bob with VIEW only (no DOWNLOAD, no EDITOR)
     client.post("/api/auth/login", json={"username_or_email": "alice", "password": "Password123"})
     share_resp = client.post(f"/api/documents/{doc_id}/share", json={
         "username": "bob",
-        "permission_level": "VIEWER"
+        "permissions": ["VIEW"]
     })
     assert share_resp.status_code == 200
-    assert share_resp.json["permission_level"] == "VIEWER"
+    assert share_resp.json["permissions"] == ["VIEW"]
 
-    # 6. Bob logs in and successfully downloads the shared document
+    # 6. Bob logs in: can VIEW in-app, but CANNOT download or replace
     client.post("/api/auth/login", json={"username_or_email": "bob", "password": "Password123"})
-    
-    # Check shared list
+
     shared_list_resp = client.get("/api/documents/shared-with-me")
     assert shared_list_resp.status_code == 200
     assert len(shared_list_resp.json["shared_documents"]) == 1
 
+    bob_view_resp = client.get(f"/api/documents/{doc_id}/view")
+    assert bob_view_resp.status_code == 200
+    assert bob_view_resp.data == b"Confidential Report for Alice"
+
     bob_dl_resp = client.get(f"/api/documents/{doc_id}/download")
-    assert bob_dl_resp.status_code == 200
-    assert bob_dl_resp.data == b"Confidential Report for Alice"
+    assert bob_dl_resp.status_code == 403
+    assert "DOWNLOAD" in bob_dl_resp.json["error"]
+
+    bob_replace_resp = client.post(
+        f"/api/documents/{doc_id}/replace",
+        data={"file": (io.BytesIO(b"Tampered"), "report.pdf")},
+        content_type="multipart/form-data"
+    )
+    assert bob_replace_resp.status_code == 403
 
     # 7. Bob attempts to delete the document (Privilege Misuse - VIEWER cannot delete) -> MUST BE 403
     bob_delete_resp = client.delete(f"/api/documents/{doc_id}")
     assert bob_delete_resp.status_code == 403
     assert "Only the document OWNER" in bob_delete_resp.json["error"]
+
+    # 7b. Alice grants Bob VIEW + DOWNLOAD + EDITOR, Bob downloads and replaces, then test expiry
+    client.post("/api/auth/login", json={"username_or_email": "alice", "password": "Password123"})
+    client.post(f"/api/documents/{doc_id}/share", json={
+        "username": "bob",
+        "permissions": ["VIEW", "DOWNLOAD", "EDITOR"]
+    })
+    client.post("/api/auth/login", json={"username_or_email": "bob", "password": "Password123"})
+    assert client.get(f"/api/documents/{doc_id}/download").status_code == 200
+    replace_ok = client.post(
+        f"/api/documents/{doc_id}/replace",
+        data={"file": (io.BytesIO(b"Updated Report v2"), "report_v2.pdf")},
+        content_type="multipart/form-data"
+    )
+    assert replace_ok.status_code == 200
+    assert client.get(f"/api/documents/{doc_id}/view").data == b"Updated Report v2"
+
+    # 7c. Alice sets an expired date -> Bob is immediately denied access
+    client.post("/api/auth/login", json={"username_or_email": "alice", "password": "Password123"})
+    client.post(f"/api/documents/{doc_id}/share", json={
+        "username": "bob",
+        "permissions": ["VIEW", "DOWNLOAD"],
+        "expires_at": "2020-01-01T00:00:00Z"
+    })
+    client.post("/api/auth/login", json={"username_or_email": "bob", "password": "Password123"})
+    expired_view = client.get(f"/api/documents/{doc_id}/view")
+    assert expired_view.status_code == 403
+    assert "expired" in expired_view.json["error"].lower()
 
     # 8. Alice revokes Bob's access
     client.post("/api/auth/login", json={"username_or_email": "alice", "password": "Password123"})

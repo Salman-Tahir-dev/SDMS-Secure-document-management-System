@@ -329,9 +329,15 @@ async function loadMyDocuments() {
         <td><span class="status-pill owner">OWNER</span></td>
         <td style="color: var(--color-muted); font-size: 0.82rem;">${dateStr}</td>
         <td style="text-align: right;">
-          <div style="display: flex; gap: 8px; justify-content: flex-end;">
+          <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap;">
+            <button class="btn btn-secondary btn-sm" onclick="viewDoc('${doc.id}', '${escapeHtml(doc.original_filename)}')">
+              <i class="fa-solid fa-eye"></i> View
+            </button>
             <button class="btn btn-secondary btn-sm" onclick="downloadDoc('${doc.id}', '${escapeHtml(doc.original_filename)}')">
-              <i class="fa-solid fa-download"></i> Decrypt & Download
+              <i class="fa-solid fa-download"></i> Download
+            </button>
+            <button class="btn btn-secondary btn-sm" onclick="triggerReplaceDoc('${doc.id}', '${escapeHtml(doc.original_filename)}')">
+              <i class="fa-solid fa-pen-to-square"></i> Replace
             </button>
             <button class="btn btn-secondary btn-sm" onclick="openShareModal('${doc.id}', '${escapeHtml(doc.original_filename)}')">
               <i class="fa-solid fa-share-nodes"></i> Share
@@ -365,7 +371,26 @@ async function loadSharedDocuments() {
     docs.forEach((doc) => {
       const tr = document.createElement("tr");
       const sizeKB = (doc.file_size_bytes / 1024).toFixed(1) + " KB";
-      const permClass = doc.my_permission === "EDITOR" ? "editor" : "viewer";
+      const perms = doc.permissions || [doc.my_permission || "VIEW"];
+      const permBadges = perms.map((p) => {
+        const cls = p === "EDITOR" ? "editor" : "viewer";
+        return `<span class="status-pill ${cls}" style="margin-right: 4px;">${p}</span>`;
+      }).join("");
+
+      const expiryNote = doc.is_expired
+        ? `<div style="font-size: 0.72rem; color: var(--color-danger); margin-top: 4px;">EXPIRED</div>`
+        : (doc.expires_at ? `<div style="font-size: 0.72rem; color: var(--color-muted); margin-top: 4px;">Expires: ${new Date(doc.expires_at).toLocaleString()}</div>` : "");
+
+      let actionsHtml = "";
+      if (doc.can_view) {
+        actionsHtml += `<button class="btn btn-secondary btn-sm" onclick="viewDoc('${doc.id}', '${escapeHtml(doc.original_filename)}')"><i class="fa-solid fa-eye"></i> View</button>`;
+      }
+      if (doc.can_download) {
+        actionsHtml += `<button class="btn btn-secondary btn-sm" onclick="downloadDoc('${doc.id}', '${escapeHtml(doc.original_filename)}')"><i class="fa-solid fa-download"></i> Download</button>`;
+      }
+      if (doc.can_edit) {
+        actionsHtml += `<button class="btn btn-secondary btn-sm" onclick="triggerReplaceDoc('${doc.id}', '${escapeHtml(doc.original_filename)}')"><i class="fa-solid fa-pen-to-square"></i> Replace</button>`;
+      }
 
       tr.innerHTML = `
         <td>
@@ -375,13 +400,16 @@ async function loadSharedDocuments() {
           </div>
         </td>
         <td>${escapeHtml(doc.shared_by)}</td>
-        <td><span class="status-pill ${permClass}">${doc.my_permission}</span></td>
+        <td>
+          <div>${permBadges}</div>
+          ${expiryNote}
+        </td>
         <td>${sizeKB}</td>
         <td style="color: var(--color-muted); font-size: 0.82rem;">${new Date(doc.updated_at).toLocaleDateString()}</td>
         <td style="text-align: right;">
-          <button class="btn btn-secondary btn-sm" onclick="downloadDoc('${doc.id}', '${escapeHtml(doc.original_filename)}')">
-            <i class="fa-solid fa-download"></i> Decrypt & Download
-          </button>
+          <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap;">
+            ${actionsHtml || `<span style="color: var(--color-subtle); font-size: 0.78rem;">No actions</span>`}
+          </div>
         </td>
       `;
       tbody.appendChild(tr);
@@ -390,6 +418,114 @@ async function loadSharedDocuments() {
     console.error(err);
   }
 }
+
+// In-App Document Viewer (no download)
+let activeViewObjectUrl = null;
+
+async function viewDoc(docId, filename) {
+  const modal = document.getElementById("viewDocModal");
+  const titleEl = document.getElementById("viewDocTitle");
+  const bodyEl = document.getElementById("viewDocBody");
+
+  titleEl.innerText = filename;
+  bodyEl.innerHTML = `<div style="color: var(--color-muted);">Decrypting in memory & verifying SHA-512 integrity...</div>`;
+  modal.classList.add("active");
+
+  if (activeViewObjectUrl) {
+    window.URL.revokeObjectURL(activeViewObjectUrl);
+    activeViewObjectUrl = null;
+  }
+
+  try {
+    const res = await fetch(`/api/documents/${docId}/view?format=preview`, {
+      headers: { "Accept": "application/json" }
+    });
+    if (res.status === 422) {
+      const errData = await res.json();
+      closeViewModal();
+      showToast(`TAMPER DETECTED! ${errData.details}`, true);
+      return;
+    }
+    if (!res.ok) {
+      const errData = await res.json();
+      closeViewModal();
+      showToast(errData.error || "Unable to open document", true);
+      return;
+    }
+
+    const preview = await res.json();
+    if (preview.kind === "html") {
+      bodyEl.innerHTML = preview.html;
+    } else if (preview.kind === "text") {
+      const pre = document.createElement("pre");
+      pre.style.margin = "0";
+      pre.style.whiteSpace = "pre-wrap";
+      pre.style.wordBreak = "break-word";
+      pre.style.fontFamily = "monospace";
+      pre.style.fontSize = "0.86rem";
+      pre.style.lineHeight = "1.55";
+      pre.textContent = preview.text;
+      bodyEl.innerHTML = "";
+      bodyEl.appendChild(pre);
+    } else if (preview.kind === "image") {
+      bodyEl.innerHTML = `<div style="text-align:center;"><img src="${preview.data_url}" alt="${escapeHtml(filename)}" style="max-width:100%; max-height:55vh; border-radius:4px;"></div>`;
+    } else if (preview.kind === "pdf") {
+      bodyEl.innerHTML = `<iframe src="${preview.data_url}#toolbar=0" style="width:100%; height:55vh; border:none; border-radius:4px; background:#fff;"></iframe>`;
+    } else {
+      bodyEl.innerHTML = `<div style="padding: 24px; text-align: center; color: var(--color-muted);">
+        <i class="fa-solid fa-file-lock" style="font-size: 2rem; color: var(--color-lime); margin-bottom: 12px; display: block;"></i>
+        ${escapeHtml(preview.message || "Preview not available for this binary format.")}
+      </div>`;
+    }
+  } catch (err) {
+    closeViewModal();
+    showToast(err.message, true);
+  }
+}
+
+function closeViewModal() {
+  document.getElementById("viewDocModal").classList.remove("active");
+  if (activeViewObjectUrl) {
+    window.URL.revokeObjectURL(activeViewObjectUrl);
+    activeViewObjectUrl = null;
+  }
+}
+
+// Replace File (EDITOR / OWNER)
+let activeReplaceDocId = null;
+const replaceFileInput = document.getElementById("replaceFileInput");
+
+function triggerReplaceDoc(docId, filename) {
+  activeReplaceDocId = docId;
+  replaceFileInput.value = "";
+  replaceFileInput.click();
+}
+
+replaceFileInput.addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file || !activeReplaceDocId) return;
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  try {
+    showToast(`Re-encrypting and replacing document with ${file.name}...`);
+    const res = await fetch(`/api/documents/${activeReplaceDocId}/replace`, {
+      method: "POST",
+      body: formData,
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Replace failed");
+
+    showToast(`Document replaced and re-encrypted as ${data.document.original_filename}`);
+    loadMyDocuments();
+    loadSharedDocuments();
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    activeReplaceDocId = null;
+  }
+});
 
 // Download & Decrypt on the fly
 async function downloadDoc(docId, filename) {
@@ -453,7 +589,7 @@ function closeShareModal() {
 
 async function loadAclList(docId) {
   const tbody = document.getElementById("aclTableBody");
-  tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--color-subtle);">Loading permissions...</td></tr>`;
+  tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--color-subtle);">Loading permissions...</td></tr>`;
 
   try {
     const res = await fetch(`/api/documents/${docId}/permissions`);
@@ -461,22 +597,35 @@ async function loadAclList(docId) {
     const permissions = data.permissions || [];
 
     tbody.innerHTML = "";
-    if (permissions.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--color-subtle); padding: 18px;">No external access granted.</td></tr>`;
+    const externalGrants = permissions.filter((p) => p.permission_level !== "OWNER");
+    if (externalGrants.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--color-subtle); padding: 18px;">No external access granted.</td></tr>`;
       return;
     }
 
-    permissions.forEach((p) => {
-      if (p.permission_level === "OWNER") return;
-
+    externalGrants.forEach((p) => {
       const tr = document.createElement("tr");
-      const statusBadge = p.revoked 
-        ? `<span style="color: var(--color-danger); font-size: 0.75rem; font-weight: 600;">REVOKED</span>`
-        : `<span style="color: var(--color-lime); font-size: 0.75rem; font-weight: 600;">ACTIVE</span>`;
+      let statusBadge = `<span style="color: var(--color-lime); font-size: 0.75rem; font-weight: 600;">ACTIVE</span>`;
+      if (p.revoked) {
+        statusBadge = `<span style="color: var(--color-danger); font-size: 0.75rem; font-weight: 600;">REVOKED</span>`;
+      } else if (p.is_expired) {
+        statusBadge = `<span style="color: var(--color-danger); font-size: 0.75rem; font-weight: 600;">EXPIRED</span>`;
+      }
+
+      const permList = p.permissions || [p.permission_level];
+      const permHtml = permList.map((perm) => {
+        const cls = perm === "EDITOR" ? "editor" : "viewer";
+        return `<span class="status-pill ${cls}" style="margin-right: 4px;">${perm}</span>`;
+      }).join("");
+
+      const expiresHtml = p.expires_at
+        ? `<span style="font-size: 0.75rem; color: var(--color-muted);">${new Date(p.expires_at).toLocaleString()}</span>`
+        : `<span style="font-size: 0.75rem; color: var(--color-subtle);">Never</span>`;
 
       tr.innerHTML = `
         <td style="color: var(--color-white); font-weight: 500;">${escapeHtml(p.username)}</td>
-        <td><span class="status-pill viewer">${p.permission_level}</span></td>
+        <td>${permHtml}</td>
+        <td>${expiresHtml}</td>
         <td>${statusBadge}</td>
         <td style="text-align: right;">
           ${!p.revoked ? `
@@ -495,10 +644,20 @@ async function loadAclList(docId) {
 
 document.getElementById("btnGrantAccess").onclick = async () => {
   const targetUser = document.getElementById("shareTargetUser").value.trim();
-  const permLevel = document.getElementById("sharePermissionLevel").value;
+  const permissions = [];
+  if (document.getElementById("permView").checked) permissions.push("VIEW");
+  if (document.getElementById("permDownload").checked) permissions.push("DOWNLOAD");
+  if (document.getElementById("permEditor").checked) permissions.push("EDITOR");
+
+  const rawExpiry = document.getElementById("shareExpiryDate").value;
+  const expiresAt = rawExpiry ? new Date(rawExpiry).toISOString() : null;
 
   if (!targetUser) {
     showToast("Please enter a username or email.", true);
+    return;
+  }
+  if (permissions.length === 0) {
+    showToast("Select at least one permission (View, Download, or Editor).", true);
     return;
   }
 
@@ -506,13 +665,18 @@ document.getElementById("btnGrantAccess").onclick = async () => {
     const res = await fetch(`/api/documents/${activeSharingDocId}/share`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: targetUser, permission_level: permLevel }),
+      body: JSON.stringify({
+        username_or_email: targetUser,
+        permissions,
+        expires_at: expiresAt,
+      }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
 
-    showToast(`Access granted to ${targetUser} as ${permLevel}`);
+    showToast(`Access granted to ${data.shared_with}: ${data.permissions.join(", ")}`);
     document.getElementById("shareTargetUser").value = "";
+    document.getElementById("shareExpiryDate").value = "";
     loadAclList(activeSharingDocId);
   } catch (err) {
     showToast(err.message, true);

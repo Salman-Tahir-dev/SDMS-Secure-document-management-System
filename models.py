@@ -83,6 +83,11 @@ class DocumentAccess(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
     # Permission levels: 'OWNER', 'EDITOR', 'VIEWER'
     permission_level = db.Column(db.String(20), nullable=False)
+    # Granular DAC capabilities
+    can_view = db.Column(db.Boolean, default=True, nullable=False)
+    can_download = db.Column(db.Boolean, default=False, nullable=False)
+    can_edit = db.Column(db.Boolean, default=False, nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=True)
     granted_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
     revoked = db.Column(db.Boolean, default=False, nullable=False)
 
@@ -90,12 +95,38 @@ class DocumentAccess(db.Model):
         db.UniqueConstraint("document_id", "user_id", name="uq_doc_user_access"),
     )
 
+    def is_expired(self) -> bool:
+        if not self.expires_at:
+            return False
+        exp = self.expires_at
+        if exp.tzinfo is None:
+            exp = exp.replace(tzinfo=timezone.utc)
+        return datetime.now(timezone.utc) > exp
+
+    def get_permissions_list(self) -> list:
+        if self.permission_level == "OWNER":
+            return ["OWNER", "VIEW", "DOWNLOAD", "EDITOR"]
+        perms = []
+        if self.can_view:
+            perms.append("VIEW")
+        if self.can_download:
+            perms.append("DOWNLOAD")
+        if self.can_edit:
+            perms.append("EDITOR")
+        return perms
+
     def to_dict(self):
         return {
             "id": self.id,
             "document_id": self.document_id,
             "user_id": self.user_id,
             "permission_level": self.permission_level,
+            "can_view": self.can_view,
+            "can_download": self.can_download,
+            "can_edit": self.can_edit,
+            "permissions": self.get_permissions_list(),
+            "expires_at": self.expires_at.isoformat() if self.expires_at else None,
+            "is_expired": self.is_expired(),
             "granted_at": self.granted_at.isoformat(),
             "revoked": self.revoked
         }

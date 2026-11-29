@@ -23,3 +23,7 @@ test_storage/
 .idea/
 *.swp
 
+# Word reports & temporary Office lock files
+*.docx
+~$*
+

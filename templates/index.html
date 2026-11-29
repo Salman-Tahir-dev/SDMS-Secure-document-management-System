@@ -368,30 +368,52 @@
       <!-- Grant Form -->
       <div style="background-color: var(--bg-surface-subtle); padding: 18px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); margin-bottom: 24px;">
         <h4 style="font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; color: var(--color-lime);">Grant DAC Permission</h4>
-        <div style="display: grid; grid-template-columns: 1fr 130px; gap: 10px; margin-bottom: 12px;">
+        <div class="input-group" style="margin-bottom: 12px;">
+          <label class="input-label">Target User</label>
           <input type="text" id="shareTargetUser" class="input-field" placeholder="Target username or email">
-          <select id="sharePermissionLevel" class="select-field">
-            <option value="VIEWER">VIEWER</option>
-            <option value="EDITOR">EDITOR</option>
-          </select>
         </div>
+
+        <div class="input-group" style="margin-bottom: 12px;">
+          <label class="input-label">Permissions (Select one or more)</label>
+          <div style="display: flex; gap: 16px; flex-wrap: wrap; padding: 10px 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);">
+            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--color-white); cursor: pointer;">
+              <input type="checkbox" id="permView" value="VIEW" checked style="accent-color: var(--color-lime);">
+              <span>View (Open in App)</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--color-white); cursor: pointer;">
+              <input type="checkbox" id="permDownload" value="DOWNLOAD" style="accent-color: var(--color-lime);">
+              <span>Download</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--color-white); cursor: pointer;">
+              <input type="checkbox" id="permEditor" value="EDITOR" style="accent-color: var(--color-lime);">
+              <span>Editor / Replace</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="input-group" style="margin-bottom: 14px;">
+          <label class="input-label">Expiry Date & Time (Optional)</label>
+          <input type="datetime-local" id="shareExpiryDate" class="input-field" style="color-scheme: dark;">
+        </div>
+
         <button class="btn btn-primary btn-sm" id="btnGrantAccess" style="width: 100%;"><i class="fa-solid fa-user-plus"></i> Grant Access</button>
       </div>
 
       <!-- Active ACL Table -->
       <h4 style="font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--color-muted); margin-bottom: 12px;">Active Permissions</h4>
-      <div class="table-responsive" style="max-height: 200px; overflow-y: auto;">
+      <div class="table-responsive" style="max-height: 220px; overflow-y: auto;">
         <table class="editorial-table">
           <thead>
             <tr>
               <th>User</th>
-              <th>Level</th>
+              <th>Permissions</th>
+              <th>Expires</th>
               <th>Status</th>
               <th style="text-align: right;">Action</th>
             </tr>
           </thead>
           <tbody id="aclTableBody">
-            <tr><td colspan="4" style="text-align: center; color: var(--color-subtle);">Loading permissions...</td></tr>
+            <tr><td colspan="5" style="text-align: center; color: var(--color-subtle);">Loading permissions...</td></tr>
           </tbody>
         </table>
       </div>
@@ -401,6 +423,25 @@
       </div>
     </div>
   </div>
+
+  <!-- DOCUMENT VIEWER MODAL -->
+  <div class="modal-backdrop" id="viewDocModal">
+    <div class="modal-box" style="max-width: 780px; width: 92%;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <div>
+          <h3 class="modal-header-title" style="margin-bottom: 4px;" id="viewDocTitle">Document Preview</h3>
+          <span style="font-size: 0.78rem; color: var(--color-lime);" id="viewDocMeta">Decrypted in memory • Cache-Control: no-store</span>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="closeViewModal()"><i class="fa-solid fa-xmark"></i> Close</button>
+      </div>
+      <div id="viewDocBody" style="background-color: #0b0b0c; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 18px; max-height: 62vh; overflow: auto; color: var(--color-white); font-size: 0.9rem;">
+        Loading decrypted content...
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden File Input for Editor/Owner Replace -->
+  <input type="file" id="replaceFileInput" style="display: none;">
 
   <!-- Notification Toast -->
   <div id="toast" class="toast-notice"></div>
